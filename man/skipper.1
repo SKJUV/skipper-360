@@ -38,8 +38,12 @@ Configure operational mode:
 .IP \fBStandard\fR
 Display interactive console messages when prompts are detected and passwords are injected.
 .IP \fBSilent\fR
-Perform prompt detection and credential injection silently without printing status messages.
+Opt-in : injecte sans confirmation de session. Nommé par \fBskipper doctor\fR.
 .RE
+
+.TP
+.B grant
+Autorise l'injection dans le terminal courant jusqu'à l'expiration configurée par \fBtimeout\fR. Le défaut est 900 secondes. Le secret n'est pas écrit dans ce fichier.
 
 .TP
 .B whitelist \fR[\fIaction\fR] [\fIOPTIONS\fR]
@@ -85,7 +89,7 @@ Generate shell auto-completion script for the specified shell.
 
 .TP
 .B doctor
-Run a comprehensive diagnostic health check verifying configuration file integrity, OS Keyring backend availability, IPC socket state, and POSIX PTY platform compatibility.
+Vérifie la configuration, le trousseau, le mode \fB0600\fR du socket et \fBDumpable=0\fR du daemon. Sort avec le code 1 si l'un de ces contrôles critiques échoue.
 
 .TP
 .B reset
@@ -93,6 +97,11 @@ Reset all Skipper 360 configuration files and wipe stored keyring credentials.
 
 .SH ENVIRONMENT
 
+.TP
+.B SUDO_ASKPASS
+.TQ
+.B SSH_ASKPASS
+Définis par \fBscripts/skipper-env.sh\fR vers \fBskipper-askpass\fR. Les alias de commandes restent derrière \fBSKIPPER_LEGACY_ALIASES=1\fR. \fBcommand sudo\fR n'est pas intercepté.
 .TP
 .B XDG_CONFIG_HOME
 Specifies the base directory for user configuration. Defaults to \fB~/.config\fR. Skipper files are stored in \fB$XDG_CONFIG_HOME/skipper360/\fR.

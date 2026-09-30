@@ -1,6 +1,6 @@
 [package]
 name = "skipper-core"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 authors = ["Skipper 360 Contributors"]
 description = "Core library for Skipper 360 - types, protocol, keyring, patterns, and configuration."

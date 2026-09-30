@@ -1,6 +1,6 @@
 [package]
 name = "skipper-cli"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 authors = ["Skipper 360 Contributors"]
 description = "CLI client for Skipper 360 password keeper."
@@ -9,6 +9,10 @@ license = "MIT OR Apache-2.0"
 [[bin]]
 name = "skipper"
 path = "src/main.rs"
+
+[[bin]]
+name = "skipper-askpass"
+path = "src/bin/askpass.rs"
 
 [dependencies]
 skipper-core = { path = "../skipper-core" }

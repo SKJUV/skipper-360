@@ -28,13 +28,18 @@
 
 **Skipper 360** est un outil CLI et daemon d'arrière-plan écrit en **Rust**. Il écoute et intercepte intelligemment les demandes de mot de passe (`sudo`, `ssh`, `pacman`, `gpg`, etc.) exécutées dans des pseudo-terminaux (PTY) virtuels et y injecte en toute sécurité vos identifiants configurés.
 
-Fini la saisie répétitive de vos mots de passe en ligne de commande : Skipper 360 surveille vos sessions PTY, résout le bon mot de passe via le trousseau de clés de votre système d'exploitation (**OS Keyring**) ou un vault chiffré, et libère vos workflows sans compromettre la sécurité.
+Fini la saisie répétitive de vos mots de passe en ligne de commande : Skipper 360 surveille vos sessions PTY, résout le bon mot de passe via le trousseau de clés de votre système d'exploitation (**OS Keyring**) ou un vault chiffré, et ne l'injecte que si la commande est dans la whitelist et que le terminal a été confirmé.
+
+L'intégration quotidienne passe par `SUDO_ASKPASS` et `SSH_ASKPASS`, pas par des alias qui réécrivent `sudo` et `ssh`.
 
 ---
 
 ## Fonctionnalités
 
-- **Sécurité Maximale** : Aucun mot de passe stocké en clair sur le disque. Intégration directe avec Secret Service (GNOME Keyring / KWallet / KeePassXC).
+- **Refus par défaut** : une commande absente de la whitelist ne reçoit jamais le mot de passe par défaut.
+- **Confirmation de session** : `skipper grant`, mémorisée pendant `timeout` secondes (900 par défaut). Le mode `silent` est un opt-in nommé par `skipper doctor`.
+- **ASKPASS** : `skipper-askpass` pour `sudo -A` et OpenSSH. `scripts/skipper-env.sh` exporte les variables. Les alias historiques demandent `SKIPPER_LEGACY_ALIASES=1`.
+- **SSH par clé** : si `ssh -G` indique que le mot de passe et le clavier interactif sont désactivés, aucun secret n'est lu.
 - **Détection Intelligente** : Détection des prompts password via regex configurables et vérification du mode `no-echo` de `termios`.
 - **Whitelist Granulaire** : Associez des mots de passe spécifiques à des commandes ou serveurs cibles (`ssh user@prod`, `sudo pacman -Syu`).
 - **Architecture Daemon + CLI** : Processus d'arrière-plan haute performance propulsé par **Tokio**, contrôlé via un socket Unix sécurisé (`0o600`).
@@ -175,7 +180,19 @@ skipper whitelist list
 skipper whitelist delete "ssh user@serveur-prod"
 ```
 
-### 4. Exécution de Commandes Surveillées
+### 5. Intégration du shell
+
+```bash
+# Dans ~/.zshrc ou ~/.bashrc
+source /chemin/vers/skipper-env.sh
+skipper grant
+sudo pacman -Syu
+ssh user@serveur-prod
+```
+
+`command sudo` ne passe pas par Skipper. Les programmes sans ASKPASS (`pacman` seul, `su`) restent sur `skipper run`.
+
+### 4. Exécution de commandes surveillées
 
 Exécutez vos commandes via `skipper run` pour bénéficier de l'injection automatique :
 

@@ -57,6 +57,14 @@ pub fn run() -> Result<()> {
                 .bold()
                 .green()
         );
+    } else if report.has_critical_failure() {
+        println!(
+            "{}",
+            "[FAIL] Correctif requis avant de faire confiance à l'injection."
+                .bold()
+                .red()
+        );
+        std::process::exit(1);
     } else {
         println!(
             "{}",

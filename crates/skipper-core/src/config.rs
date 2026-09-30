@@ -17,7 +17,7 @@ pub struct GeneralConfig {
 }
 
 fn default_timeout() -> u32 {
-    10
+    900
 }
 
 fn default_focus_detection() -> bool {

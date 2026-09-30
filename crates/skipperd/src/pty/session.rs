@@ -2,8 +2,8 @@ use crate::injector::PasswordInjector;
 use crate::pty::detector::PromptDetector;
 use portable_pty::{native_pty_system, CommandBuilder, PtySize};
 use skipper_core::{
-    apply_kernel_hardened_prctl, flush_cache_line, speculation_barrier, AuditAction, AuditLogger,
-    Config, Result, SkipperError,
+    apply_kernel_hardened_prctl, decide, decision_details, flush_cache_line, has_grant, query_ssh,
+    speculation_barrier, AuditAction, AuditLogger, Config, Result, SkipperError,
 };
 use std::io::{Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -12,7 +12,12 @@ use std::sync::Arc;
 pub struct PtySession;
 
 impl PtySession {
-    pub fn run_and_stream<F>(command: &[String], config: &Config, mut on_output: F) -> Result<i32>
+    pub fn run_and_stream<F>(
+        command: &[String],
+        config: &Config,
+        caller_tty: Option<&str>,
+        mut on_output: F,
+    ) -> Result<i32>
     where
         F: FnMut(&str) + Send + 'static,
     {
@@ -89,77 +94,42 @@ impl PtySession {
                         text_acc.drain(..drain_offset);
                     }
 
-                    // Prompt detection & injection check
+                    // Prompt detection & injection check.
+                    // FocusDetector n'entre pas dans cette décision.
                     if !injected.load(Ordering::SeqCst) {
-                        if let Some(pattern) = detector.detect(&text_acc) {
-                            tracing::info!(
-                                "Prompt de mot de passe détecté via le pattern : '{}'",
-                                pattern
+                        if detector.detect(&text_acc).is_some() {
+                            injected.store(true, Ordering::SeqCst);
+                            let facts = query_ssh(&full_command_str);
+                            let canonical = facts.as_ref().map(|item| item.canonical.clone());
+                            let decision = decide(
+                                &full_command_str,
+                                canonical.as_deref(),
+                                &config_clone.whitelist.entries,
+                                config_clone.general.mode,
+                                caller_tty.is_some_and(has_grant),
+                                facts.as_ref().is_some_and(|item| item.key_auth_only),
                             );
-
-                            // Check focus detection if enabled in config
-                            let child_pid = child.process_id().unwrap_or(0);
-                            if config_clone.general.focus_detection
-                                && !crate::focus::FocusDetector::is_focused(child_pid)
-                            {
-                                tracing::warn!(
-                                    "Focus non détecté pour le PID {}. Injection annulée par sécurité.",
-                                    child_pid
-                                );
-                                continue;
-                            }
-
-                            let is_whitelisted =
-                                config_clone.whitelist.entries.iter().any(|entry| {
-                                    match entry.match_mode {
-                                        skipper_core::MatchMode::Exact => {
-                                            full_command_str == entry.command
-                                        }
-                                        skipper_core::MatchMode::Prefix => {
-                                            full_command_str.starts_with(&entry.command)
-                                        }
-                                    }
-                                });
+                            tracing::info!(
+                                "Décision d'injection : regle={} resultat={}",
+                                decision.rule,
+                                decision.result
+                            );
 
                             if let Some(ref al) = audit_logger {
                                 let _ = al.log(
-                                    AuditAction::PromptDetected,
+                                    AuditAction::InjectionDecided,
                                     &full_command_str,
-                                    format!("Pattern de prompt détecté : '{}'", pattern),
-                                );
-                                let whitelist_detail = if is_whitelisted {
-                                    "Commande présente dans la Whitelist"
-                                } else {
-                                    "Commande hors Whitelist (mot de passe par défaut)"
-                                };
-                                let _ = al.log(
-                                    AuditAction::WhitelistMatched,
-                                    &full_command_str,
-                                    whitelist_detail,
+                                    decision_details(&decision.rule, decision.result),
                                 );
                             }
 
-                            // Optional intelligent timeout delay before injection
-                            if config_clone.general.timeout_seconds > 0 {
-                                tracing::info!(
-                                    "Attente du timeout intelligent de {}s avant injection...",
-                                    config_clone.general.timeout_seconds
-                                );
-                                std::thread::sleep(std::time::Duration::from_millis(100));
-                                if let Some(ref al) = audit_logger {
-                                    let _ = al.log(
-                                        AuditAction::TimeoutElapsed,
-                                        &full_command_str,
-                                        format!(
-                                            "Timeout de {}s écoulé",
-                                            config_clone.general.timeout_seconds
-                                        ),
-                                    );
-                                }
+                            if !decision.inject {
+                                continue;
                             }
 
                             match PasswordInjector::resolve_password(
                                 &full_command_str,
+                                canonical.as_deref(),
                                 &config_clone,
                             ) {
                                 Ok(password) => {
@@ -180,14 +150,14 @@ impl PtySession {
                                             let _ = al.log(
                                                 AuditAction::PasswordInjected,
                                                 &full_command_str,
-                                                "Auto-remplissage du mot de passe réussi (Statut: Succès)",
+                                                decision_details(&decision.rule, "injecte"),
                                             );
                                         }
                                     } else if let Some(ref al) = audit_logger {
                                         let _ = al.log(
                                             AuditAction::PasswordInjectionFailed,
                                             &full_command_str,
-                                            "Échec d'écriture dans le PTY (Statut: Échec)",
+                                            decision_details(&decision.rule, "echec-ecriture"),
                                         );
                                     }
 
@@ -200,7 +170,7 @@ impl PtySession {
                                         let _ = al.log(
                                             AuditAction::PasswordInjectionFailed,
                                             &full_command_str,
-                                            format!("Échec de résolution du mot de passe: {} (Statut: Échec)", e),
+                                            decision_details(&decision.rule, "echec-resolution"),
                                         );
                                     }
                                 }

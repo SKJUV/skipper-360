@@ -56,9 +56,11 @@ enum Commands {
     },
     /// Diagnostic de santé de l'installation système
     Doctor,
-    /// Configurer la durée du timeout intelligent (en secondes)
+    /// Autoriser l'injection dans ce terminal jusqu'à expiration
+    Grant,
+    /// Durée de la confirmation de session, en secondes (0 = 900)
     Timeout {
-        /// Nombre de secondes avant injection (ex: 5, 10, 30)
+        /// Durée de validité de la confirmation (0 rétablit 900 secondes)
         #[arg(value_name = "SECONDS")]
         seconds: u32,
     },
@@ -107,7 +109,10 @@ async fn main() -> Result<()> {
     match cli.command {
         Commands::Init => commands::init::run().await?,
         Commands::Status => commands::status::run().await?,
-        Commands::Doctor => commands::doctor::run()?,
+        Commands::Doctor => {
+            commands::doctor::run()?;
+        }
+        Commands::Grant => commands::grant::run()?,
         Commands::Audit => commands::audit::run()?,
         Commands::Completion { shell } => {
             let mut cmd = Cli::command();
@@ -163,7 +168,8 @@ async fn main() -> Result<()> {
             }
         },
         Commands::Run { command } => {
-            commands::run::run(&command).await?;
+            let tty = commands::grant::ensure_for_run()?;
+            commands::run::run(&command, tty.as_deref()).await?;
         }
         Commands::Timeout { seconds } => {
             commands::timeout::run(seconds).await?;

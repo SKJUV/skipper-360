@@ -12,6 +12,7 @@ pub enum AuditAction {
     PasswordInjected,
     PasswordInjectionFailed,
     PromptDetected,
+    InjectionDecided,
     WhitelistAdded,
     WhitelistDeleted,
     ModeChanged,

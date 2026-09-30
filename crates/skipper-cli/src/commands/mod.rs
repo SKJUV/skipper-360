@@ -2,6 +2,7 @@ pub mod audit;
 pub mod check_whitelist;
 pub mod completion;
 pub mod doctor;
+pub mod grant;
 pub mod init;
 pub mod run;
 pub mod status;

@@ -137,6 +137,12 @@ where
                 .and_then(|v| serde_json::from_value::<Vec<String>>(v.clone()).ok())
                 .unwrap_or_default();
 
+            let caller_tty = req
+                .args
+                .get("tty")
+                .and_then(|v| v.as_str())
+                .map(str::to_string);
+
             if command_args.is_empty() {
                 return Response::error(
                     "Aucune commande spécifiée dans la requête run",
@@ -155,9 +161,14 @@ where
             let on_stream_clone = on_stream.clone();
 
             let result = tokio::task::spawn_blocking(move || {
-                PtySession::run_and_stream(&command_args, &config, move |chunk| {
-                    on_stream_clone(StreamMessage::Stdout(chunk.to_string()));
-                })
+                PtySession::run_and_stream(
+                    &command_args,
+                    &config,
+                    caller_tty.as_deref(),
+                    move |chunk| {
+                        on_stream_clone(StreamMessage::Stdout(chunk.to_string()));
+                    },
+                )
             })
             .await;
 

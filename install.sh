@@ -25,7 +25,8 @@ mkdir -p "$BIN_DIR" "$CONFIG_DIR"
 
 cp -f "target/release/skipper" "$BIN_DIR/skipper"
 cp -f "target/release/skipperd" "$BIN_DIR/skipperd"
-chmod +x "$BIN_DIR/skipper" "$BIN_DIR/skipperd"
+cp -f "target/release/skipper-askpass" "$BIN_DIR/skipper-askpass"
+chmod +x "$BIN_DIR/skipper" "$BIN_DIR/skipperd" "$BIN_DIR/skipper-askpass"
 
 echo -e "  [OK] Binaires installés dans ${GREEN}$BIN_DIR${RESET}"
 

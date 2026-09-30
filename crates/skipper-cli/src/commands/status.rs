@@ -42,21 +42,15 @@ pub async fn run() -> Result<()> {
                             "Inactif".bold().yellow().to_string()
                         };
 
-                        let focus_str = if config.general.focus_detection {
-                            "Activée".bold().green().to_string()
-                        } else {
-                            "Désactivée".bold().red().to_string()
-                        };
-
                         println!("  Statut        : {}", state_str);
                         println!("  Mode          : {}", mode.bold());
                         println!("  Daemon        : PID {}", pid);
                         println!("  Sessions      : {} actives", active_sessions);
                         println!(
-                            "  Timeout       : {} secondes",
+                            "  Confirmation  : {} secondes",
                             config.general.timeout_seconds
                         );
-                        println!("  Focus Detect  : {}", focus_str);
+                        println!("  Focus         : hors chemin d'injection");
                         println!(
                             "  Config        : {}",
                             config_manager.config_path().display()
@@ -69,19 +63,13 @@ pub async fn run() -> Result<()> {
             }
         }
     } else {
-        let focus_str = if config.general.focus_detection {
-            "Activée".bold().green().to_string()
-        } else {
-            "Désactivée".bold().red().to_string()
-        };
-
         println!("  Statut        : Arrêté");
         println!("  Mode          : {}", config.general.mode);
         println!(
-            "  Timeout       : {} secondes",
+            "  Confirmation  : {} secondes",
             config.general.timeout_seconds
         );
-        println!("  Focus Detect  : {}", focus_str);
+        println!("  Focus         : hors chemin d'injection");
         println!(
             "  Config        : {}",
             config_manager.config_path().display()

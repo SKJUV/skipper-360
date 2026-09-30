@@ -5,7 +5,7 @@ use skipper_core::{Request, ResponseStatus, StreamMessage};
 use std::io::Write;
 use tokio::io::{AsyncBufReadExt, BufReader};
 
-pub async fn run(command: &[String]) -> Result<()> {
+pub async fn run(command: &[String], tty: Option<&str>) -> Result<()> {
     if command.is_empty() {
         return Err(anyhow!("Veuillez fournir la commande à exécuter sous surveillance (ex: skipper run sudo pacman -Syu)"));
     }
@@ -19,7 +19,11 @@ pub async fn run(command: &[String]) -> Result<()> {
         return Ok(());
     }
 
-    let req = Request::new("run", serde_json::json!({ "command": command }));
+    let mut payload = serde_json::json!({ "command": command });
+    if let Some(tty) = tty {
+        payload["tty"] = serde_json::Value::String(tty.to_string());
+    }
+    let req = Request::new("run", payload);
 
     let mut stream = client.connect().await?;
     let req_json = serde_json::to_string(&req)?;

@@ -1,32 +1,26 @@
 use secrecy::SecretString;
-use skipper_core::{AlignedSecretBuffer, Config, KeyringManager, MatchMode, Result};
+use skipper_core::{AlignedSecretBuffer, Config, KeyringManager, Result, SkipperError};
 
 pub struct PasswordInjector;
 
 impl PasswordInjector {
-    pub fn resolve_password(command: &str, config: &Config) -> Result<SecretString> {
-        // 1. Check whitelist entries for matching command
-        for entry in &config.whitelist.entries {
-            let matched = match entry.match_mode {
-                MatchMode::Exact => command == entry.command,
-                MatchMode::Prefix => command.starts_with(&entry.command),
-            };
-
-            if matched {
-                tracing::info!(
-                    "Match Whitelist pour la commande '{}' [{:?}]",
-                    command,
-                    entry.match_mode
-                );
-                return KeyringManager::get_whitelist_password(&entry.keyring_key);
-            }
-        }
-
-        // 2. Fallback to default password in Keyring
+    pub fn resolve_password(
+        command: &str,
+        canonical: Option<&str>,
+        config: &Config,
+    ) -> Result<SecretString> {
+        let entry = skipper_core::matching_entry(command, canonical, &config.whitelist.entries)
+            .ok_or_else(|| {
+                SkipperError::PermissionDenied(
+                    "commande hors whitelist, mot de passe par défaut non utilisé".into(),
+                )
+            })?;
         tracing::info!(
-            "Aucune entrée whitelist spécifique, utilisation du mot de passe par défaut."
+            "Match Whitelist pour la commande '{}' via la règle '{}'",
+            command,
+            entry.command
         );
-        KeyringManager::get_default_password()
+        KeyringManager::get_whitelist_password(&entry.keyring_key)
     }
 
     pub fn format_aligned_buffer(password: &SecretString) -> AlignedSecretBuffer {

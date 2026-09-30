@@ -1,3 +1,7 @@
+//! Détection de focus fenêtre. Hors du chemin d'injection : un PID vivant
+//! ne prouve pas qu'une fenêtre est au premier plan.
+#![allow(dead_code)]
+
 use tracing::info;
 
 pub struct FocusDetector;
