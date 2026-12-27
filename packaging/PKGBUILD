@@ -1,6 +1,6 @@
 # Maintainer: Skipper 360 Contributors <skjuve@manjaro.org>
 pkgname=skipper360-git
-pkgver=0.1.0.r0.g1272d67
+pkgver=0.3.0
 pkgrel=1
 pkgdesc="Automatic password keeper and PTY session supervisor for Linux"
 arch=('x86_64' 'aarch64')
@@ -31,6 +31,7 @@ check() {
 package() {
   cd "$srcdir/skipper-360"
   install -Dm755 "target/release/skipper" "$pkgdir/usr/bin/skipper"
+  install -Dm755 "target/release/skipper-askpass" "$pkgdir/usr/bin/skipper-askpass"
   install -Dm755 "target/release/skipperd" "$pkgdir/usr/bin/skipperd"
 
   install -Dm644 "systemd/skipperd.service" "$pkgdir/usr/lib/systemd/user/skipperd.service"

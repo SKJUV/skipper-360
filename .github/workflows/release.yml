@@ -51,6 +51,7 @@ jobs:
           
           mkdir -p "${ARCHIVE_NAME}"
           cp "target/${{ matrix.target }}/release/skipper" "${ARCHIVE_NAME}/"
+          cp "target/${{ matrix.target }}/release/skipper-askpass" "${ARCHIVE_NAME}/"
           cp "target/${{ matrix.target }}/release/skipperd" "${ARCHIVE_NAME}/"
           cp "install.sh" "${ARCHIVE_NAME}/"
           cp -r "systemd" "${ARCHIVE_NAME}/"
