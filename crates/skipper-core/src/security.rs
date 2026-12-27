@@ -64,10 +64,13 @@ pub fn flush_cache_line(_ptr: *const u8, _len: usize) {
 pub fn apply_kernel_hardened_prctl() {
     #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
     {
-        use nix::libc::{prctl, PR_SET_SPECULATION_CTRL, PR_SPEC_DISABLE, PR_SPEC_STORE_BYPASS};
+        // Linux <linux/prctl.h> constants (explicitly defined for musl compatibility)
+        const PR_SET_SPECULATION_CTRL: nix::libc::c_int = 53;
+        const PR_SPEC_STORE_BYPASS: nix::libc::c_ulong = 0;
+        const PR_SPEC_DISABLE: nix::libc::c_ulong = 1 << 2;
         unsafe {
             // Désactive le Speculative Store Bypass (Spectre-v4) sur x86_64
-            let _ = prctl(
+            let _ = nix::libc::prctl(
                 PR_SET_SPECULATION_CTRL,
                 PR_SPEC_STORE_BYPASS,
                 PR_SPEC_DISABLE,

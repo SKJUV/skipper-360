@@ -1464,7 +1464,6 @@ dependencies = [
  "dirs",
  "nix 0.31.3",
  "portable-pty",
- "regex",
  "secrecy",
  "serde",
  "serde_json",

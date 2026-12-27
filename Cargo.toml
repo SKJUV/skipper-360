@@ -35,9 +35,6 @@ zeroize = { version = "1.8", features = ["derive"] }
 nix = { version = "0.31", features = ["process", "signal", "term", "fs", "mman", "user"] }
 dirs = "6.0"
 
-# Patterns & Regex
-regex = "1.10"
-
 # Error Handling
 thiserror = "2.0"
 anyhow = "1.0"

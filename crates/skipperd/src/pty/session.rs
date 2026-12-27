@@ -96,83 +96,79 @@ impl PtySession {
 
                     // Prompt detection & injection check.
                     // FocusDetector n'entre pas dans cette décision.
-                    if !injected.load(Ordering::SeqCst) {
-                        if detector.detect(&text_acc).is_some() {
-                            injected.store(true, Ordering::SeqCst);
-                            let facts = query_ssh(&full_command_str);
-                            let canonical = facts.as_ref().map(|item| item.canonical.clone());
-                            let decision = decide(
+                    if !injected.load(Ordering::SeqCst) && detector.detect(&text_acc).is_some() {
+                        injected.store(true, Ordering::SeqCst);
+                        let facts = query_ssh(&full_command_str);
+                        let canonical = facts.as_ref().map(|item| item.canonical.clone());
+                        let decision = decide(
+                            &full_command_str,
+                            canonical.as_deref(),
+                            &config_clone.whitelist.entries,
+                            config_clone.general.mode,
+                            caller_tty.is_some_and(has_grant),
+                            facts.as_ref().is_some_and(|item| item.key_auth_only),
+                        );
+                        tracing::info!(
+                            "Décision d'injection : regle={} resultat={}",
+                            decision.rule,
+                            decision.result
+                        );
+
+                        if let Some(ref al) = audit_logger {
+                            let _ = al.log(
+                                AuditAction::InjectionDecided,
                                 &full_command_str,
-                                canonical.as_deref(),
-                                &config_clone.whitelist.entries,
-                                config_clone.general.mode,
-                                caller_tty.is_some_and(has_grant),
-                                facts.as_ref().is_some_and(|item| item.key_auth_only),
+                                decision_details(&decision.rule, decision.result),
                             );
-                            tracing::info!(
-                                "Décision d'injection : regle={} resultat={}",
-                                decision.rule,
-                                decision.result
-                            );
+                        }
 
-                            if let Some(ref al) = audit_logger {
-                                let _ = al.log(
-                                    AuditAction::InjectionDecided,
-                                    &full_command_str,
-                                    decision_details(&decision.rule, decision.result),
-                                );
-                            }
+                        if !decision.inject {
+                            continue;
+                        }
 
-                            if !decision.inject {
-                                continue;
-                            }
+                        match PasswordInjector::resolve_password(
+                            &full_command_str,
+                            canonical.as_deref(),
+                            &config_clone,
+                        ) {
+                            Ok(password) => {
+                                let aligned_buf =
+                                    PasswordInjector::format_aligned_buffer(&password);
+                                speculation_barrier();
 
-                            match PasswordInjector::resolve_password(
-                                &full_command_str,
-                                canonical.as_deref(),
-                                &config_clone,
-                            ) {
-                                Ok(password) => {
-                                    let aligned_buf =
-                                        PasswordInjector::format_aligned_buffer(&password);
-                                    speculation_barrier();
-
-                                    if writer
-                                        .write_all(&aligned_buf.data[..aligned_buf.len])
-                                        .is_ok()
-                                    {
-                                        let _ = writer.flush();
-                                        injected.store(true, Ordering::SeqCst);
-                                        tracing::info!(
-                                            "Mot de passe injecté avec succès dans le PTY."
-                                        );
-                                        if let Some(ref al) = audit_logger {
-                                            let _ = al.log(
-                                                AuditAction::PasswordInjected,
-                                                &full_command_str,
-                                                decision_details(&decision.rule, "injecte"),
-                                            );
-                                        }
-                                    } else if let Some(ref al) = audit_logger {
-                                        let _ = al.log(
-                                            AuditAction::PasswordInjectionFailed,
-                                            &full_command_str,
-                                            decision_details(&decision.rule, "echec-ecriture"),
-                                        );
-                                    }
-
-                                    flush_cache_line(aligned_buf.data.as_ptr(), aligned_buf.len);
-                                    speculation_barrier();
-                                }
-                                Err(e) => {
-                                    tracing::error!("Échec de résolution du mot de passe: {}", e);
+                                if writer
+                                    .write_all(&aligned_buf.data[..aligned_buf.len])
+                                    .is_ok()
+                                {
+                                    let _ = writer.flush();
+                                    injected.store(true, Ordering::SeqCst);
+                                    tracing::info!("Mot de passe injecté avec succès dans le PTY.");
                                     if let Some(ref al) = audit_logger {
                                         let _ = al.log(
-                                            AuditAction::PasswordInjectionFailed,
+                                            AuditAction::PasswordInjected,
                                             &full_command_str,
-                                            decision_details(&decision.rule, "echec-resolution"),
+                                            decision_details(&decision.rule, "injecte"),
                                         );
                                     }
+                                } else if let Some(ref al) = audit_logger {
+                                    let _ = al.log(
+                                        AuditAction::PasswordInjectionFailed,
+                                        &full_command_str,
+                                        decision_details(&decision.rule, "echec-ecriture"),
+                                    );
+                                }
+
+                                flush_cache_line(aligned_buf.data.as_ptr(), aligned_buf.len);
+                                speculation_barrier();
+                            }
+                            Err(e) => {
+                                tracing::error!("Échec de résolution du mot de passe: {}", e);
+                                if let Some(ref al) = audit_logger {
+                                    let _ = al.log(
+                                        AuditAction::PasswordInjectionFailed,
+                                        &full_command_str,
+                                        decision_details(&decision.rule, "echec-resolution"),
+                                    );
                                 }
                             }
                         }
