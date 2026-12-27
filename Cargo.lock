@@ -1447,7 +1447,6 @@ dependencies = [
  "dirs",
  "keyring",
  "nix 0.31.3",
- "regex",
  "secrecy",
  "serde",
  "serde_json",

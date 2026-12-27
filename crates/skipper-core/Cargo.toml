@@ -13,7 +13,6 @@ toml = { workspace = true }
 keyring = { workspace = true }
 secrecy = { workspace = true }
 zeroize = { workspace = true }
-regex = { workspace = true }
 thiserror = { workspace = true }
 dirs = { workspace = true }
 nix = { workspace = true }
